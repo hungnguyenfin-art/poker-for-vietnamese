@@ -1,0 +1,11 @@
+{
+  "appId": "vn.pokerforvietnamese.app",
+  "appName": "Poker for Vietnamese",
+  "webDir": "www",
+  "backgroundColor": "#0e1012",
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#0e1012",
+    "scrollEnabled": true
+  }
+}

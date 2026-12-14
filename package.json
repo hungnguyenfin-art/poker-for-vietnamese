@@ -1,0 +1,14 @@
+{
+  "name": "poker-for-vietnamese",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Poker for Vietnamese – iOS app (Capacitor)",
+  "dependencies": {
+    "@capacitor/core": "^7.4.0",
+    "@capacitor/ios": "^7.4.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.4.0",
+    "@capacitor/assets": "^3.0.5"
+  }
+}
