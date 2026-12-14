@@ -697,11 +697,15 @@ function topRange(order, pct, skip, edge = 0.8) {
   return m;
 }
 const BLUFF3 = ['A5s', 'A4s', 'A3s', 'A2s', 'K9s', 'Q9s', 'J9s', 'T8s', '98s', '87s', '76s', '65s'];
+const STACKS = [40, 30, 25, 20, 12];
+const STACK_OPTS = [[40, '40bb'], [30, '30bb'], [25, '25bb'], [20, '20bb'], [12, '12bb (push/fold)']];
+/* 3-bet ở 25bb trở xuống (trên 12bb) là 3-bet all-in (jam) */
+const JAM = st => st <= 25 && st > 12;
 const RFI_T = {
-  '9max': { 40: [13, 14.5, 16, 18, 21, 27, 42, 45], 25: [12, 13.5, 15, 17, 20, 25, 40, 44], 12: [10, 11, 12, 14, 17, 22, 32, 48] },
-  '8max': { 40: [14.5, 16, 18, 21, 27, 42, 45], 25: [13.5, 15, 17, 20, 25, 40, 44], 12: [11, 12, 14, 17, 22, 32, 48] }
+  '9max': { 40: [13, 14.5, 16, 18, 21, 27, 42, 45], 30: [12.5, 14, 15.5, 17.5, 20.5, 26, 41, 44.5], 25: [12, 13.5, 15, 17, 20, 25, 40, 44], 20: [11.5, 13, 14.5, 16.5, 19.5, 24, 38, 45], 12: [10, 11, 12, 14, 17, 22, 32, 48] },
+  '8max': { 40: [14.5, 16, 18, 21, 27, 42, 45], 30: [14, 15.5, 17.5, 20.5, 26, 41, 44.5], 25: [13.5, 15, 17, 20, 25, 40, 44], 20: [13, 14.5, 16.5, 19.5, 24, 38, 45], 12: [11, 12, 14, 17, 22, 32, 48] }
 };
-const OPEN_SZ = { 40: 2.2, 25: 2 };
+const OPEN_SZ = { 40: 2.2, 30: 2.1, 25: 2, 20: 2 };
 const CHARTS = [];
 function mk(o) { CHARTS.push(o); }
 function whyRFI(p, st, t) {
@@ -711,7 +715,7 @@ function whyRFI(p, st, t) {
 }
 for (const t of ['9max', '8max']) {
   const P = posList(t);
-  for (const st of [40, 25, 12]) {
+  for (const st of STACKS) {
     P.slice(0, -1).forEach((p, k) => {
       const pct = RFI_T[t][st][k];
       mk({ id: `${t}-${st}-${p}-rfi`, t, st, grp: 'RFI', hero: p, vil: '—', name: `${p} ${st === 12 ? 'Open Shove' : 'Open'}`,
@@ -720,7 +724,9 @@ for (const t of ['9max', '8max']) {
     });
     // defense spots
     const D = st === 12 ? [['BB', 'BTN', 0, 24], ['BB', 'SB', 0, 36], ['BB', 'CO', 0, 18], ['SB', 'BTN', 0, 16], ['BB', 'UTG', 0, 10]]
+      : st === 20 ? [['BB', 'BTN', 16, 36], ['BB', 'CO', 11, 30], ['BB', 'UTG', 6, 20], ['SB', 'BTN', 18, 2], ['BTN', 'CO', 12, 7], ['BB', 'SB', 18, 38]]
       : st === 25 ? [['BB', 'BTN', 14, 42], ['BB', 'CO', 10, 36], ['BB', 'UTG', 5, 24], ['SB', 'BTN', 17, 3], ['BTN', 'CO', 11, 9], ['BB', 'SB', 16, 44]]
+      : st === 30 ? [['BB', 'BTN', 13, 50], ['BB', 'CO', 9, 41], ['BB', 'UTG', 5, 27], ['SB', 'BTN', 17, 3], ['BTN', 'CO', 9, 12], ['BB', 'SB', 15, 50]]
       : [['BB', 'BTN', 12, 56], ['BB', 'CO', 9, 45], ['BB', 'UTG', 5, 30], ['SB', 'BTN', 17, 4], ['BTN', 'CO', 8, 14], ['BB', 'SB', 14, 55]];
     for (const [h, v, r3, c] of D) {
       const vi = P.indexOf(v), hi = P.indexOf(h);
@@ -729,14 +735,14 @@ for (const t of ['9max', '8max']) {
       let acts;
       if (st === 12) acts = [['call', topRange(c < 20 ? ORD_STRONG : ORD_PUSH, c)]];
       else {
-        const val = topRange(st === 25 ? ORD_PUSH : ORD_STRONG, r3 * (st === 25 ? 1 : 0.75), null, 0.6);
-        if (st === 40) BLUFF3.slice(0, Math.round(r3 / 3)).forEach(b => { if (!val[b]) val[b] = 0.5; });
-        acts = [[st === 25 ? 'allin' : '3bet', val], ['call', topRange(ORD_OPEN, c + r3 * 0.6, null, 1)]];
+        const val = topRange(JAM(st) ? ORD_PUSH : ORD_STRONG, r3 * (JAM(st) ? 1 : 0.75), null, 0.6);
+        if (!JAM(st)) BLUFF3.slice(0, Math.round(r3 / (st === 40 ? 3 : 4))).forEach(b => { if (!val[b]) val[b] = 0.5; });
+        acts = [[JAM(st) ? 'allin' : '3bet', val], ['call', topRange(ORD_OPEN, c + r3 * 0.6, null, 1)]];
       }
       const why = st === 12 ? `Call all-in khi equity vs range shove của ${v} lớn hơn pot odds. Range shove của ${v} rộng nên range call cũng rộng hơn trực giác; ở tournament nên chặt hơn khi gần bubble (ICM).`
-        : h === 'BB' ? `BB đã đóng 1bb + ante, pot odds rất tốt (cần ~${Math.round((OPEN_SZ[st] - 1) / (OPEN_SZ[st] * 2 + 1.5) * 100)}% equity để call) nên phòng thủ rộng. ${st === 25 ? 'Ở 25bb, re-raise thường là all-in (3-bet jam) để tận dụng fold equity.' : '3-bet polarized: hand mạnh để value + Axs nhỏ/suited connector làm bluff.'}`
-        : h === 'SB' ? `SB out of position và BB còn phía sau nên chủ yếu 3-bet hoặc fold, rất ít flat call.${st === 25 ? ' Ở 25bb, 3-bet thường là all-in.' : ''}`
-        : `${h} có vị trí với ${v}. ${st === 25 ? '3-bet jam hand mạnh và hand có blocker; flat call hand có playability.' : '3-bet value + một ít bluff; flat call hand chơi tốt postflop.'} Hai blind phía sau có thể squeeze nên không call quá rộng.`;
+        : h === 'BB' ? `BB đã đóng 1bb + ante, pot odds rất tốt (cần ~${Math.round((OPEN_SZ[st] - 1) / (OPEN_SZ[st] * 2 + 1.5) * 100)}% equity để call) nên phòng thủ rộng. ${JAM(st) ? 'Ở ' + st + 'bb, re-raise thường là all-in (3-bet jam) để tận dụng fold equity.' : '3-bet polarized: hand mạnh để value + Axs nhỏ/suited connector làm bluff.'}`
+        : h === 'SB' ? `SB out of position và BB còn phía sau nên chủ yếu 3-bet hoặc fold, rất ít flat call.${JAM(st) ? ' Ở ' + st + 'bb, 3-bet thường là all-in.' : ''}`
+        : `${h} có vị trí với ${v}. ${JAM(st) ? '3-bet jam hand mạnh và hand có blocker; flat call hand có playability.' : '3-bet value + một ít bluff; flat call hand chơi tốt postflop.'} Hai blind phía sau có thể squeeze nên không call quá rộng.`;
       mk({ id: `${t}-${st}-${h}-vs-${v}`, t, st, o: st === 12 ? 12 : OPEN_SZ[st], grp: 'vsOpen', hero: h, vil: v, name: `${h} vs ${v} ${st === 12 ? 'Shove' : 'Open'}`, pre, acts, why });
     }
     if (st === 40) {
@@ -752,7 +758,7 @@ for (const t of ['9max', '8max']) {
 }
 CHARTS.forEach(ch => {
   ch.maps = ch.acts;
-  ch.options = ch.grp === 'RFI' ? ['fold', ch.st === 12 ? 'allin' : 'raise'] : ch.grp === 'vsOpen' ? (ch.st === 12 ? ['fold', 'call'] : ['fold', 'call', ch.st === 25 ? 'allin' : '3bet']) : ['fold', 'call', 'allin'];
+  ch.options = ch.grp === 'RFI' ? ['fold', ch.st === 12 ? 'allin' : 'raise'] : ch.grp === 'vsOpen' ? (ch.st === 12 ? ['fold', 'call'] : ['fold', 'call', JAM(ch.st) ? 'allin' : '3bet']) : ['fold', 'call', 'allin'];
 });
 function chartFreq(ch, h) {
   const out = {}; let rem = 1;
@@ -776,7 +782,7 @@ const LESSON_SRC = [
   q: { q: 'Range của đối thủ là gì?', o: ['Hand mạnh nhất họ có thể có', 'Tất cả các hand họ có thể đang cầm trong tình huống đó', 'Hand họ đã show lần trước', 'Số chip của họ'], a: 1, e: 'Range là toàn bộ tập hand phù hợp với vị trí và hành động của đối thủ.' } },
  { id: 'b02', t: 'Đọc một chart preflop từng bước', lvl: 1, body: `
 <p>Mỗi chart trong app trả lời một câu hỏi cụ thể. Đọc theo 4 bước:</p>
-<ol><li><b>Bàn và stack:</b> 9-max hay 8-max, 40bb, 25bb hay 12bb.</li><li><b>Tình huống:</b> mở pot (RFI), đối mặt open, hay đối mặt 3-bet – và vị trí của bạn so với đối thủ.</li><li><b>Tìm hand:</b> lá cao chọn hàng; suited nhìn bên phải đường chéo, offsuit nhìn bên dưới.</li><li><b>Đọc màu:</b> mỗi màu là một hành động, ô xám là fold; ô chia màu là trộn hành động.</li></ol>
+<ol><li><b>Bàn và stack:</b> 9-max hay 8-max, 40bb, 30bb, 25bb, 20bb hay 12bb.</li><li><b>Tình huống:</b> mở pot (RFI), đối mặt open, hay đối mặt 3-bet – và vị trí của bạn so với đối thủ.</li><li><b>Tìm hand:</b> lá cao chọn hàng; suited nhìn bên phải đường chéo, offsuit nhìn bên dưới.</li><li><b>Đọc màu:</b> mỗi màu là một hành động, ô xám là fold; ô chia màu là trộn hành động.</li></ol>
 [[MX:9max-40-CO-rfi]]
 <div class="ex"><b>Ví dụ:</b> bạn ở CO, 40bb, mọi người trước đã fold, bạn cầm K9s. Mở chart “CO Open”, tìm hàng K, cột 9 phía trên đường chéo → ô có màu Raise → bạn open.</div>
 <p>Luyện ngay bằng tab <b>Range Trainer</b>: mỗi tình huống là một lần đọc chart như trên.</p>`,
@@ -829,9 +835,9 @@ const LESSON_SRC = [
 [[MX:9max-40-CO-rfi]]
 <div class="ex"><b>Bài tập:</b> mở tab Range Matrix → So sánh, đặt UTG và BTN cạnh nhau. Bạn sẽ thấy phần “thêm vào” của BTN gần như là toàn bộ suited còn lại và broadway offsuit.</div>`,
   q: { q: 'Giữa A5s và A9o, hand nào thường xuất hiện trong range open sớm hơn?', o: ['A9o', 'A5s', 'Cả hai như nhau', 'Không hand nào'], a: 1, e: 'A5s có flush draw, wheel draw và blocker – playability tốt hơn A9o vốn hay bị dominate.' } },
- { id: 'r07', t: 'Stack depth: 40bb → 25bb → 12bb', lvl: 2, body: `
+ { id: 'r07', t: 'Stack depth: 40bb → 30bb → 25bb → 20bb → 12bb', lvl: 2, body: `
 <p>Trong tournament, độ sâu stack thay đổi hình dạng range rõ rệt:</p>
-<ul><li><b>40bb:</b> open nhỏ (≈2,2bb), range có nhiều suited connector vì còn chơi postflop được.</li><li><b>25bb:</b> open ≈2bb, range hơi hẹp hơn; khi bị 3-bet thường là all-in hoặc fold, nên hand cần <b>equity all-in tốt</b> (pair, Ax) được ưu tiên hơn hand thuần playability.</li><li><b>12bb:</b> <b>push/fold</b> – không còn open nhỏ. Range shove: UTG ≈ 10,9%, CO ≈ 22,9%, BTN ≈ 32,8%, SB ≈ 48,9%.</li></ul>
+<ul><li><b>40bb:</b> open nhỏ (≈2,2bb), range có nhiều suited connector vì còn chơi postflop được.</li><li><b>25bb:</b> open ≈2bb, range hơi hẹp hơn; khi bị 3-bet thường là all-in hoặc fold, nên hand cần <b>equity all-in tốt</b> (pair, Ax) được ưu tiên hơn hand thuần playability.</li><li><b>30bb:</b> vùng chuyển tiếp – open ≈2,1bb, range gần với 40bb nhưng bớt hand yếu offsuit; 3-bet vẫn là 3-bet thường (chưa all-in), ít bluff hơn.</li><li><b>20bb:</b> open ≈2bb (min-raise); 3-bet gần như luôn là <b>all-in</b>, các blind reshove rộng; flat call hẹp lại vì SPR thấp.</li><li><b>12bb:</b> <b>push/fold</b> – không còn open nhỏ. Range shove: UTG ≈ 10,9%, CO ≈ 22,9%, BTN ≈ 32,8%, SB ≈ 48,9%.</li></ul>
 [[MX:9max-12-BTN-rfi]]
 <div class="ex">Ở 12bb, hand như K5s hay Q8o có thể vào range shove từ BTN/SB vì <b>fold equity</b> cộng với pot ban đầu 2,5bb (có BB ante) đủ bù cho lúc bị call.</div>`,
   q: { q: 'Ở stack 12bb, chiến lược mở pot chuẩn là gì?', o: ['Open 2,2bb rồi chơi postflop', 'Limp', 'Push/Fold (all-in hoặc fold)', 'Chỉ chơi AA'], a: 2, e: 'Với 12bb, open nhỏ rồi fold trước all-in mất quá nhiều stack; push/fold đơn giản và có EV tốt hơn.' } },
@@ -1454,10 +1460,10 @@ PAGES.preflop = {
     if (!PRE.sc) PRE.sc = genPre(Math.random, PRE.grp, PRE.t, PRE.st);
     const sc = PRE.sc, ch = sc.ch;
     const g = PRE.ans ? gradePre(sc, PRE.ans) : null;
-    return `<div class="ph"><div><h1>Range Trainer</h1><p>Luyện thuộc range theo từng ô của ma trận: tournament 9-max / 8-max, BB ante, stack 40/25/12bb. Chọn hành động – hệ thống chấm theo tần suất của chart tham khảo (ChipEV) và giải thích vì sao hand nằm ở đó trong range.</p></div></div>
+    return `<div class="ph"><div><h1>Range Trainer</h1><p>Luyện thuộc range theo từng ô của ma trận: tournament 9-max / 8-max, BB ante, stack 40/30/25/20/12bb. Chọn hành động – hệ thống chấm theo tần suất của chart tham khảo (ChipEV) và giải thích vì sao hand nằm ở đó trong range.</p></div></div>
 <div class="pan" style="margin-bottom:16px"><div class="fields">
   <div><label class="f" for="pT">Bàn</label><select id="pT" data-in="preF" data-k="t"><option value="all">9-max & 8-max</option><option value="9max" ${PRE.t === '9max' ? 'selected' : ''}>9-max</option><option value="8max" ${PRE.t === '8max' ? 'selected' : ''}>8-max</option></select></div>
-  <div><label class="f" for="pS">Stack</label><select id="pS" data-in="preF" data-k="st"><option value="all">Mọi stack</option>${[[40, '40bb'], [25, '25bb'], [12, '12bb (push/fold)']].map(([v, l]) => `<option value="${v}" ${PRE.st == v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+  <div><label class="f" for="pS">Stack</label><select id="pS" data-in="preF" data-k="st"><option value="all">Mọi stack</option>${STACK_OPTS.map(([v, l]) => `<option value="${v}" ${PRE.st == v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
   <div><label class="f" for="pG">Tình huống</label><select id="pG" data-in="preF" data-k="grp">${[['all', 'Tất cả'], ['RFI', 'Mở pot (Open / Shove)'], ['vsOpen', 'Đối mặt Open / All-in'], ['vs3bet', 'Đối mặt 3-Bet']].map(([k, l]) => `<option value="${k}" ${PRE.grp === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
 </div></div>
 <div class="split">
@@ -1534,7 +1540,7 @@ function matrixPage() {
   return `<div class="pan">
   <div class="fields">
     <div><label class="f" for="fTab">Bàn</label><select id="fTab" data-in="rmSet" data-k="t"><option value="9max" ${RM.t === '9max' ? 'selected' : ''}>9-max</option><option value="8max" ${RM.t === '8max' ? 'selected' : ''}>8-max</option></select></div>
-    <div><label class="f" for="fStack">Stack depth</label><select id="fStack" data-in="rmSet" data-k="st">${[[40, '40bb'], [25, '25bb'], [12, '12bb (push/fold)']].map(([v, l]) => `<option value="${v}" ${+RM.st === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+    <div><label class="f" for="fStack">Stack depth</label><select id="fStack" data-in="rmSet" data-k="st">${STACK_OPTS.map(([v, l]) => `<option value="${v}" ${+RM.st === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
     <div><label class="f" for="fPos">Position</label><select id="fPos" data-in="rmSet" data-k="pos"><option value="all">Tất cả</option>${posList(RM.t).map(p => `<option ${RM.pos === p ? 'selected' : ''}>${p}</option>`).join('')}</select></div>
     <div><label class="f" for="fGrp">Facing action</label><select id="fGrp" data-in="rmSet" data-k="grp">${[['all', 'Tất cả'], ['RFI', 'Chưa ai vào pot'], ['vsOpen', 'Đối mặt Open / All-in'], ['vs3bet', 'Đối mặt 3-Bet']].map(([k, l]) => `<option value="${k}" ${RM.grp === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
     <div><label class="f" for="fAct">Action</label><select id="fAct" data-in="rmSet" data-k="hl"><option value="all">Hiện tất cả</option>${['raise', 'allin', 'call', '3bet'].map(k => `<option value="${k}" ${RM.hl === k ? 'selected' : ''}>Chỉ ${ACT[k].l}</option>`).join('')}</select></div>
@@ -1552,7 +1558,7 @@ function matrixPage() {
     ${sel ? `<div class="row" style="gap:14px"><div style="font-size:34px;font-weight:800">${RM.sel}</div><div class="mute small">${handCombosCount(RM.sel)} combo<br>${RM.sel.length === 2 ? 'Pocket pair' : RM.sel[2] === 's' ? 'Suited' : 'Offsuit'}</div></div>
     <div class="stack-sm" style="margin-top:12px">${freqBars(sel, [...ch.options.filter(k => k !== 'fold'), 'fold'])}</div>
     <ul class="ul small" style="margin-top:12px"><li>${esc(handDesc(RM.sel))}</li><li>${esc(decisionLine(sel))}</li></ul>` : '<p class="mute">Bấm vào một ô để xem action, tần suất và lý do.</p>'}
-    <p class="note" style="margin-top:16px">Range tham khảo cho tournament (ChipEV, BB ante 1bb, open 2.2bb ở 40bb / 2bb ở 25bb), được tạo từ thứ tự sức mạnh hand tính bằng engine equity và tỷ lệ range theo vị trí. Đây là dữ liệu huấn luyện minh họa, không phải output của solver, và chưa tính ICM.</p>
+    <p class="note" style="margin-top:16px">Range tham khảo cho tournament (ChipEV, BB ante 1bb, open 2.2bb ở 40bb, 2.1bb ở 30bb, 2bb ở 25bb và 20bb; 3-bet ở 25bb và 20bb là all-in), được tạo từ thứ tự sức mạnh hand tính bằng engine equity và tỷ lệ range theo vị trí. Đây là dữ liệu huấn luyện minh họa, không phải output của solver, và chưa tính ICM.</p>
   </section>
 </div>`;
 }
@@ -1737,11 +1743,11 @@ function presetRange(key) {
 function rangeToText(m) { return Object.entries(m).map(([h, f]) => f >= 0.999 ? h : `${h}@${Math.round(f * 100)}`).join(', '); }
 function presetOptions(sel) {
   let h = `<option value="all" ${sel === 'all' ? 'selected' : ''}>Mọi hand (100%)</option>`;
-  for (const t of ['9max', '8max']) for (const st of [40, 25, 12]) {
+  for (const t of ['9max', '8max']) for (const st of STACKS) {
     h += `<optgroup label="${t === '9max' ? '9-max' : '8-max'} · ${st}bb">`;
     CHARTS.filter(c => c.t === t && c.st === st).forEach(c => {
       const o = [[c.id + ':cont', `${c.name} – range tiếp tục`]];
-      if (c.grp !== 'RFI' && c.st !== 12) { o.push([c.id + ':call', `${c.name} – range Call`]); o.push([c.id + ':raise', `${c.name} – range ${c.grp === 'vs3bet' || c.st === 25 ? 'All-in' : '3-Bet'}`]); }
+      if (c.grp !== 'RFI' && c.st !== 12) { o.push([c.id + ':call', `${c.name} – range Call`]); o.push([c.id + ':raise', `${c.name} – range ${c.grp === 'vs3bet' || JAM(c.st) ? 'All-in' : '3-Bet'}`]); }
       h += o.map(([k, l]) => `<option value="${k}" ${sel === k ? 'selected' : ''}>${esc(l)}</option>`).join('');
     });
     h += '</optgroup>';
@@ -2006,7 +2012,7 @@ function rangeOf(ch, mode = 'cont') {
   ALL_HANDS.forEach(h => { const f = chartFreq(ch, h); const v = mode === 'cont' ? 1 - (f.fold || 0) : mode === 'agg' ? (f.raise || 0) + (f['3bet'] || 0) + (f['4bet'] || 0) + (f.allin || 0) : (f[mode] || 0); if (v > 0.001) m[h] = v; });
   return m;
 }
-const AGG_L = ch => ch.grp === 'RFI' ? (ch.st === 12 ? 'All-in' : 'Open') : ch.st === 12 ? 'Call' : ch.st === 25 || ch.grp === 'vs3bet' ? 'All-in' : '3-Bet';
+const AGG_L = ch => ch.grp === 'RFI' ? (ch.st === 12 ? 'All-in' : 'Open') : ch.st === 12 ? 'Call' : JAM(ch.st) || ch.grp === 'vs3bet' ? 'All-in' : '3-Bet';
 /* opponent range that this chart's decision is made against */
 function oppRange(ch) {
   const P = posList(ch.t);
@@ -2060,7 +2066,7 @@ function rxHandPanel(ch, h) {
   const D = RX.sweep[key], need = needEq(ch);
   const order = ch.st === 12 || ch.grp !== 'RFI' ? ORD_PUSH : ORD_OPEN;
   const P = posList(ch.t).slice(0, -1);
-  const grid = [40, 25, 12].map(st => `<tr><td><b>${st}bb</b></td>${P.map(p => { const c = chartById(`${ch.t}-${st}-${p}-rfi`); if (!c) return '<td></td>'; const fr = chartFreq(c, h), a = topAct(fr); return `<td class="r" style="background:${a === 'fold' ? 'transparent' : `color-mix(in srgb, ${ACT[a].c} ${Math.round(fr[a] * 60)}%, transparent)`}">${a === 'fold' ? '<span class="mute">Fold</span>' : `${ACT[a].l}${fr[a] < 0.99 ? ' ' + Math.round(fr[a] * 100) + '%' : ''}`}</td>`; }).join('')}</tr>`).join('');
+  const grid = STACKS.map(st => `<tr><td><b>${st}bb</b></td>${P.map(p => { const c = chartById(`${ch.t}-${st}-${p}-rfi`); if (!c) return '<td></td>'; const fr = chartFreq(c, h), a = topAct(fr); return `<td class="r" style="background:${a === 'fold' ? 'transparent' : `color-mix(in srgb, ${ACT[a].c} ${Math.round(fr[a] * 60)}%, transparent)`}">${a === 'fold' ? '<span class="mute">Fold</span>' : `${ACT[a].l}${fr[a] < 0.99 ? ' ' + Math.round(fr[a] * 100) + '%' : ''}`}</td>`; }).join('')}</tr>`).join('');
   const F = handFeat(h);
   const play = [F.suited ? 'Có khả năng flush' + (F.ace ? ' (nut flush)' : '') : 'Không suited – ít flush', F.pair ? 'Trúng set ~12% mỗi flop' : F.gap <= 1 ? 'Connector – nhiều straight' : F.gap <= 3 ? 'Có khả năng straight' : 'Hầu như không có straight', F.bway ? 'Trúng top pair kicker tốt' : F.ace ? 'Trúng Ax – coi chừng kicker' : 'Top pair thường không mạnh'];
   return `<div class="row" style="gap:14px"><div style="font-size:34px;font-weight:800">${h}</div><div class="mute small">${handCombosCount(h)} combo · ${catOf(h)}<br>Top ${fmt(pctRank(h, order), 1)}% hand (${order === ORD_PUSH ? 'xếp theo all-in equity' : 'xếp theo khả năng open'})</div></div>
@@ -2118,7 +2124,7 @@ A.rxRvr = () => {
 /* ---------- compare ---------- */
 function chartOptions(sel) {
   let h = '';
-  for (const t of ['9max', '8max']) for (const st of [40, 25, 12]) { h += `<optgroup label="${t === '9max' ? '9-max' : '8-max'} · ${st}bb">${CHARTS.filter(c => c.t === t && c.st === st).map(c => `<option value="${c.id}" ${sel === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</optgroup>`; }
+  for (const t of ['9max', '8max']) for (const st of STACKS) { h += `<optgroup label="${t === '9max' ? '9-max' : '8-max'} · ${st}bb">${CHARTS.filter(c => c.t === t && c.st === st).map(c => `<option value="${c.id}" ${sel === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</optgroup>`; }
   return h;
 }
 function cmpPage() {
@@ -2132,7 +2138,7 @@ function cmpPage() {
   return `<section class="pan"><div class="fields">
     <div><label class="f" for="cA">Range A</label><select id="cA" data-in="rxCmp" data-k="cmpA">${chartOptions(RX.cmpA)}</select></div>
     <div><label class="f" for="cB">Range B</label><select id="cB" data-in="rxCmp" data-k="cmpB">${chartOptions(RX.cmpB)}</select></div></div>
-    <div class="row" style="margin-top:10px">${[['9max-40-UTG-rfi', '9max-40-BTN-rfi', 'UTG vs BTN'], ['9max-40-UTG-rfi', '8max-40-UTG-rfi', '9-max vs 8-max (UTG)'], ['9max-40-CO-rfi', '9max-25-CO-rfi', '40bb vs 25bb (CO)'], ['9max-25-BTN-rfi', '9max-12-BTN-rfi', 'Open 25bb vs Shove 12bb'], ['9max-40-BB-vs-UTG', '9max-40-BB-vs-BTN', 'BB vs UTG / vs BTN']].map(([x, y, l]) => `<button class="btn sm ghost" data-a="rxCmpPreset" data-a1="${x}" data-b1="${y}">${l}</button>`).join('')}</div></section>
+    <div class="row" style="margin-top:10px">${[['9max-40-UTG-rfi', '9max-40-BTN-rfi', 'UTG vs BTN'], ['9max-40-UTG-rfi', '8max-40-UTG-rfi', '9-max vs 8-max (UTG)'], ['9max-30-CO-rfi', '9max-20-CO-rfi', '30bb vs 20bb (CO)'], ['9max-40-CO-rfi', '9max-25-CO-rfi', '40bb vs 25bb (CO)'], ['9max-25-BTN-rfi', '9max-12-BTN-rfi', 'Open 25bb vs Shove 12bb'], ['9max-40-BB-vs-UTG', '9max-40-BB-vs-BTN', 'BB vs UTG / vs BTN']].map(([x, y, l]) => `<button class="btn sm ghost" data-a="rxCmpPreset" data-a1="${x}" data-b1="${y}">${l}</button>`).join('')}</div></section>
   <div class="split" style="margin-top:16px"><section class="pan">
     ${matrixHTML(a, { id: 'cmx', cellClass: h => cls(h) + (sel === h ? ' sel' : '') })}
     <div class="legend" style="margin-top:12px"><span><i style="background:var(--a-call)"></i>Cả hai</span><span><i style="background:#5b8def"></i>Chỉ A</span><span><i style="background:#e3892e"></i>Chỉ B</span></div>
