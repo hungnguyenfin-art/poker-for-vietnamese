@@ -55,7 +55,10 @@ struct EqBar: View {
 
 struct PotOddsView: View {
     @Environment(AppModel.self) private var app
-    @State private var pot = 100.0, bet = 50.0, call = 50.0, eq = 30.0
+    @State private var pot = 100.0
+    @State private var bet = 50.0
+    @State private var call = 50.0
+    @State private var eq = 30.0
     @State private var callAuto = true
     @State private var outs = 9.0
     @State private var flop = true
@@ -288,9 +291,16 @@ struct EVView: View {
     @Environment(AppModel.self) private var app
     @State private var tab = "ev"
     @State private var mode = "call"
-    @State private var pot = 100.0, bet = 50.0, eq = 30.0
-    @State private var bpot = 100.0, bsize = 75.0, fe = 40.0, beq = 30.0
-    @State private var blPot = 100.0, blB = 75.0, blF = 50.0
+    @State private var pot = 100.0
+    @State private var bet = 50.0
+    @State private var eq = 30.0
+    @State private var bpot = 100.0
+    @State private var bsize = 75.0
+    @State private var fe = 40.0
+    @State private var beq = 30.0
+    @State private var blPot = 100.0
+    @State private var blB = 75.0
+    @State private var blF = 50.0
     @State private var counted = false
 
     var body: some View {
@@ -396,9 +406,12 @@ struct EVView: View {
 
 struct AnalyzerView: View {
     @Environment(AppModel.self) private var app
-    @State private var hpos = "BTN", vpos = "BB"
+    @State private var hpos = "BTN"
+    @State private var vpos = "BB"
     @State private var preset = "9max-40-BB-vs-BTN:call"
-    @State private var pot = 5.9, bet = 0.0, stack = 36.8
+    @State private var pot = 5.9
+    @State private var bet = 0.0
+    @State private var stack = 36.8
     @State private var cards: [String: [Card]] = ["hero": Cards.parse("AhJh"), "board": Cards.parse("Jd8h4c")]
     @State private var active = "hero"
     @State private var res: Result<PokerMath.Analysis, EquityError>? = nil
