@@ -43,7 +43,7 @@ final class AppLogicTests: XCTestCase {
 
     func testCurriculumAndQuiz() {
         let c = Curriculum.shared
-        XCTAssertEqual(c.lessons.count, 31)
+        XCTAssertEqual(c.lessons.count, 24) // b01–b02 + r01–r22 (giống src/lessons.js)
         XCTAssertEqual(c.tracks.map(\.id), ["beg", "int"])
         for l in c.lessons { XCTAssertFalse(l.blocks.isEmpty, l.id); XCTAssertTrue(l.q.o.indices.contains(l.q.a), l.id)
             for b in l.blocks where b.k == "matrix" { XCTAssertNotNil(ChartLibrary.shared.chart(b.chart ?? ""), "\(l.id) \(b.chart ?? "")") } }
@@ -82,7 +82,7 @@ final class AppLogicTests: XCTestCase {
         XCTAssertEqual(Tourney.gtdLong("1.2B"), "1,2 tỷ"); XCTAssertEqual(Tourney.buyInFull(1.55), "1,550,000 ₫")
         XCTAssertEqual(Tourney.weekday("2026-12-14"), 1)
         let ch = ChampionData.shared
-        XCTAssertGreaterThan(ch.rows.count, 300)
+        XCTAssertEqual(ch.rows.count, 278) // = CHAMPS.length của web khi xuất dữ liệu
         XCTAssertEqual(ch.rows.first?.d, ch.rows.map(\.d).max())
         let st = ChampionData.stats(ch.rows)
         XCTAssertGreaterThanOrEqual(st[0].titles, st[1].titles)

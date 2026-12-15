@@ -31,7 +31,8 @@ final class EngineTests: XCTestCase {
     func testMulberryAndHashMatchWeb() throws {
         let seq = (try fixture("mseq") as! [NSNumber]).map(\.doubleValue)
         var r = Mulberry32(seed: hashStr("pgt-2026-12-15"))
-        for v in seq { XCTAssertEqual(r.next(), v, accuracy: 0) }
+        // so sánh giá trị UInt32 gốc (JSONSerialization trên Linux có thể lệch chữ số thập phân cuối)
+        for v in seq { XCTAssertEqual(r.next() * 4_294_967_296, (v * 4_294_967_296).rounded()) }
         for o in try fixture("hashes") as! [[String: Any]] { XCTAssertEqual(hashStr(o["s"] as! String), UInt32((o["h"] as! NSNumber).uint32Value)) }
     }
 
