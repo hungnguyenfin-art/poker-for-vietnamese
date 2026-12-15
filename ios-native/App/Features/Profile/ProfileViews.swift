@@ -48,7 +48,8 @@ struct ProgressScreen: View {
                         }
                     }
                     if let next = r.next { ProgressBar(value: r.progress); Text("Còn \(VN.num(r.need, 0)) XP để lên \(next)").font(.caption).foregroundStyle(Theme.mute) }
-                    ForEach(Self.curr, id: \.0) { t, d, x in
+                    ForEach(Self.curr, id: \.0) { item in
+                        let t = item.0, d = item.1, x = item.2
                         VStack(alignment: .leading, spacing: 4) {
                             Text(t).font(.caption.bold())
                             Text(d).font(.caption).foregroundStyle(Theme.mute)
@@ -68,7 +69,8 @@ struct ProgressScreen: View {
                 Panel {
                     Text("Điểm theo Module").font(.headline)
                     if mods.isEmpty { Text("Chưa có dữ liệu.").foregroundStyle(Theme.mute) }
-                    ForEach(mods, id: \.key) { k, v in
+                    ForEach(mods, id: \.key) { item in
+                        let k = item.key, v = item.value
                         let a = v["a"] ?? 0, c = v["c"] ?? 0
                         HStack { Text(UserProgress.moduleVI[k] ?? k).font(.caption).frame(width: 110, alignment: .leading); ProgressBar(value: a > 0 ? c / a : 0); Text("\(VN.pct(a > 0 ? c / a : 0, 0)) · \(VN.num(a, 0))").font(.caption.monospacedDigit()).frame(width: 80, alignment: .trailing) }
                     }
@@ -124,12 +126,12 @@ struct ProgressScreen: View {
                     Text("Cột phải: số lần · tỷ lệ, và 4 tuần (cũ → mới).").font(.caption2).foregroundStyle(Theme.mute)
                     Text("Lỗi theo module").font(.subheadline.bold())
                     if byMod.isEmpty { Text("Chưa có lỗi nào được ghi nhận.").font(.caption).foregroundStyle(Theme.mute) }
-                    FlowLayout(spacing: 6) { ForEach(byMod.sorted { $0.key < $1.key }, id: \.key) { k, v in Tag(text: "\(UserProgress.moduleVI[k] ?? k): \(v)") } }
+                    FlowLayout(spacing: 6) { ForEach(byMod.sorted { $0.key < $1.key }, id: \.key) { item in Tag(text: "\(UserProgress.moduleVI[item.key] ?? item.key): \(item.value)") } }
                 }
                 Panel {
                     Text("Thành tựu").font(.headline)
                     ForEach(UserProgress.achievements) { a in
-                        let (v, t) = a.progress(p, app.lessonIDs), got = p.ach[a.id] != nil
+                        let pr = a.progress(p, app.lessonIDs), v = pr.0, t = pr.1, got = p.ach[a.id] != nil
                         HStack(spacing: 12) {
                             Text(a.mark).font(.headline).frame(width: 44, height: 44).foregroundStyle(got ? Color.white : Theme.mute).background(got ? Theme.gold : Theme.panel2, in: Circle())
                             VStack(alignment: .leading, spacing: 3) {

@@ -16,7 +16,8 @@ struct TourneyCard: View {
 
     var body: some View {
         let nm = Calendar.current.component(.hour, from: now) * 60 + Calendar.current.component(.minute, from: now)
-        let (st, label) = Tourney.state(row, isToday: isToday, nowMinutes: nm)
+        let stl = Tourney.state(row, isToday: isToday, nowMinutes: nm)
+        let st = stl.0, label = stl.1
         let x = row.x
         let stColor: Color = st == .run ? Theme.good : st == .up ? Theme.gold : Theme.mute
         VStack(alignment: .leading, spacing: 8) {
@@ -96,7 +97,8 @@ struct ClubFilter: View {
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 6) {
-                ForEach([("all", "Tất cả")] + TournamentData.shared.clubs.filter { !exclude.contains($0.id) }.map { ($0.id, $0.short) }, id: \.0) { k, l in
+                ForEach([("all", "Tất cả")] + TournamentData.shared.clubs.filter { !exclude.contains($0.id) }.map { ($0.id, $0.short) }, id: \.0) { item in
+                    let k = item.0, l = item.1
                     Button { club = k; Haptics.select() } label: {
                         Text(l).font(.subheadline.weight(.semibold)).padding(.horizontal, 12).padding(.vertical, 7)
                             .foregroundStyle(club == k ? Color.white : Theme.ink)
@@ -366,7 +368,8 @@ struct FestivalView: View {
                 }
                 Toggle("Hiện satellite", isOn: $sat).font(.subheadline)
                 if rows.isEmpty { Text("Không có giải trong ngày này.").foregroundStyle(Theme.mute) }
-                ForEach(Array(rows.enumerated()), id: \.offset) { _, r in
+                ForEach(Array(rows.enumerated()), id: \.offset) { item in
+                    let r = item.element
                     HStack(alignment: .top) {
                         Text(r.t.isEmpty ? "—" : r.t).font(.subheadline.monospacedDigit()).frame(width: 50, alignment: .leading)
                         VStack(alignment: .leading, spacing: 2) {
@@ -454,7 +457,8 @@ struct ChampionsView: View {
                     Text("Bảng xếp hạng danh hiệu").font(.headline)
                     Text("Gộp theo tên hiển thị trên web CLB (tên trùng có thể là người khác nhau).").font(.caption).foregroundStyle(Theme.mute)
                     if st.isEmpty { Text("Không có dữ liệu.").foregroundStyle(Theme.mute) }
-                    ForEach(Array(st.prefix(10).enumerated()), id: \.element.id) { i, s in
+                    ForEach(Array(st.prefix(10).enumerated()), id: \.element.id) { item in
+                        let i = item.offset, s = item.element
                         HStack {
                             Text("\(i + 1)").font(.subheadline.monospacedDigit()).frame(width: 22, alignment: .leading)
                             VStack(alignment: .leading, spacing: 3) {
@@ -469,7 +473,8 @@ struct ChampionsView: View {
                 }
                 Panel {
                     Text("Danh hiệu theo CLB").font(.headline)
-                    ForEach(per, id: \.0) { k, n in
+                    ForEach(per, id: \.0) { item in
+                        let k = item.0, n = item.1
                         HStack { Text(TournamentData.shared.club(k)?.short ?? k).font(.subheadline).frame(width: 100, alignment: .leading); ProgressBar(value: Double(n) / Double(mx)); Text("\(n)").font(.subheadline.monospacedDigit()).frame(width: 36, alignment: .trailing) }
                     }
                     Text("Tin vô địch mới").font(.headline).padding(.top, 6)

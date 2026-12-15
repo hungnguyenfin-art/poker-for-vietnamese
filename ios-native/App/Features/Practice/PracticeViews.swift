@@ -323,7 +323,8 @@ struct DailyView: View {
             Panel {
                 Text("Lịch sử cá nhân").font(.headline)
                 if hist.isEmpty { Text("Chưa có lần làm nào.").foregroundStyle(Theme.mute) }
-                ForEach(hist.prefix(10), id: \.key) { k, v in
+                ForEach(Array(hist.prefix(10)), id: \.key) { item in
+                    let k = item.key, v = item.value
                     HStack {
                         Text(Tourney.vnDate(k)).font(.subheadline)
                         Spacer()

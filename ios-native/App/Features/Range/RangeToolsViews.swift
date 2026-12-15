@@ -140,7 +140,8 @@ struct BoardRangeView: View {
                     Panel {
                         Text("Range trúng board thế nào").font(.headline)
                         Text("\(Cards.prettyList(board)) · \(T.level) · \(T.flushStatus)").font(.caption).foregroundStyle(Theme.mute)
-                        ForEach([(hn + " – " + (pr.heroMode == "cont" ? "range open" : "range " + RangeAnalysis.aggLabel(hch)), H), (vn + " – " + (pr.vilMode == "call" ? "range call" : "range tiếp tục"), V)], id: \.0) { label, x in
+                        ForEach([(hn + " – " + (pr.heroMode == "cont" ? "range open" : "range " + RangeAnalysis.aggLabel(hch)), H), (vn + " – " + (pr.vilMode == "call" ? "range call" : "range tiếp tục"), V)], id: \.0) { item in
+                            let label = item.0, x = item.1
                             Text(label).font(.subheadline.weight(.semibold))
                             SegmentBar(parts: x.b.indices.map { (x.b[$0], Color(hexString: BoardRange.buckets[$0].hex), x.b[$0] > 0.07 ? VN.pct(x.b[$0], 0) : "") }, height: 24)
                         }

@@ -148,7 +148,8 @@ struct DashboardView: View {
             if errs.isEmpty {
                 Text("Chưa có dữ liệu lỗi. Hãy làm vài tình huống trong Range Trainer – hệ thống sẽ tự phát hiện điểm yếu và gợi ý bài học.").font(.subheadline).foregroundStyle(Theme.mute)
             } else {
-                ForEach(Array(errs.prefix(3).enumerated()), id: \.offset) { _, e in
+                ForEach(Array(errs.prefix(3).enumerated()), id: \.offset) { item in
+                    let e = item.element
                     let c = e.0, n = e.1
                     if let fx = UserProgress.errorFix[c] {
                         VStack(alignment: .leading, spacing: 6) {

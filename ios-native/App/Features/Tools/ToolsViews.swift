@@ -79,7 +79,8 @@ struct PotOddsView: View {
                         .onChange(of: callAuto) { _, v in if !v { call = bet } }
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack {
-                            ForEach(Array([(100.0, 50.0), (100, 100), (100, 33), (60, 45), (200, 300)].enumerated()), id: \.offset) { _, pb in
+                            ForEach(Array([(100.0, 50.0), (100, 100), (100, 33), (60, 45), (200, 300)].enumerated()), id: \.offset) { item in
+                                let pb = item.element
                                 Button("Pot \(VN.num(pb.0, 0)) · bet \(VN.num(pb.1, 0))") { pot = pb.0; bet = pb.1; call = pb.1 }
                                     .font(.caption.weight(.semibold)).buttonStyle(.bordered)
                             }
