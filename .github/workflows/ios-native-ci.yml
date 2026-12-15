@@ -1,0 +1,81 @@
+name: iOS native – build & test
+
+on:
+  push:
+    paths:
+      - "ios-native/**"
+      - ".github/workflows/ios-native-ci.yml"
+  pull_request:
+    paths:
+      - "ios-native/**"
+  workflow_dispatch:
+
+concurrency:
+  group: ios-native-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core-linux:
+    name: PokerCore – swift test (Linux)
+    runs-on: ubuntu-latest
+    container: swift:6.0
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: swift test
+        working-directory: ios-native/Packages/PokerCore
+        run: swift test 2>&1 | tee ../../../core-linux.log
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: core-linux-log
+          path: core-linux.log
+
+  app-ios:
+    name: App – xcodebuild (iOS Simulator)
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Xcode
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
+          xcodebuild -version
+      - name: PokerCore – swift test (macOS)
+        working-directory: ios-native/Packages/PokerCore
+        run: swift test 2>&1 | tee ../../../core-macos.log
+      - name: XcodeGen
+        working-directory: ios-native
+        run: |
+          brew install xcodegen
+          xcodegen generate
+      - name: Chọn simulator
+        id: sim
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];c=[x for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone')];print(c[-1]['udid'])")
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          xcrun simctl list devices available | grep "$UDID"
+      - name: Build
+        working-directory: ios-native
+        run: |
+          set -o pipefail
+          xcodebuild -project PokerVN.xcodeproj -scheme PokerVN -configuration Debug \
+            -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO build 2>&1 | tee ../build.log | grep -E "error:|warning: .*deprecated|BUILD (SUCCEEDED|FAILED)" || true
+          grep -q "BUILD SUCCEEDED" ../build.log
+      - name: Test
+        working-directory: ios-native
+        run: |
+          set -o pipefail
+          xcodebuild -project PokerVN.xcodeproj -scheme PokerVN \
+            -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO test 2>&1 | tee ../test.log | grep -E "error:|Test Case .*(passed|failed)|Executed|TEST (SUCCEEDED|FAILED)" || true
+          grep -q "TEST SUCCEEDED" ../test.log
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-logs
+          path: |
+            core-macos.log
+            build.log
+            test.log

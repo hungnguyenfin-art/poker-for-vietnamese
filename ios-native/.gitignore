@@ -1,0 +1,6 @@
+PokerVN.xcodeproj/
+build/
+.build/
+.swiftpm/
+DerivedData/
+*.xcuserstate
