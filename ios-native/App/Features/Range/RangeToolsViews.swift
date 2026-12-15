@@ -116,70 +116,98 @@ struct BoardRangeView: View {
         let board = cards["board"] ?? []
         ScrollView {
             VStack(alignment: .leading, spacing: Space.l) {
-                Panel {
-                    LabeledPicker(title: "Cặp range", selection: $pairID, options: BoardRange.pairs.map { ($0.id, "\($0.label) (9-max, 40bb)") })
-                    FlowLayout(spacing: 6) {
-                        ForEach(BoardRange.presetBoards, id: \.self) { p in
-                            Button(Cards.prettyList(Cards.parse(p))) { cards["board"] = Cards.parse(p); eq = nil }
-                                .font(.caption.weight(.semibold)).padding(.horizontal, 10).padding(.vertical, 6).background(Theme.panel2, in: Capsule()).buttonStyle(.plain)
-                        }
-                    }
-                    HStack {
-                        CardRow(cards: board, size: .sm)
-                        Spacer()
-                        Button(showPicker ? "Ẩn bàn chọn" : "Chọn lá bài") { withAnimation { showPicker.toggle() } }.font(.subheadline)
-                        Button("Xóa") { cards["board"] = []; eq = nil }.font(.subheadline).foregroundStyle(Theme.bad)
-                    }
-                    if showPicker { CardPicker(groups: [.init(id: "board", title: "Board (3–5 lá)", max: 5)], selection: $cards, active: $active) }
-                }
-                .onChange(of: cards) { _, _ in eq = nil }
-                .onChange(of: pairID) { _, _ in eq = nil }
+                controls(board: board)
                 if board.count >= 3 {
-                    let H = BoardRange.onBoard(hm, board), V = BoardRange.onBoard(vm, board), T = Board.texture(board)
-                    let hn = hch.hero, vn = vch.hero
-                    Panel {
-                        Text("Range trúng board thế nào").font(.headline)
-                        Text("\(Cards.prettyList(board)) · \(T.level) · \(T.flushStatus)").font(.caption).foregroundStyle(Theme.mute)
-                        ForEach([(hn + " – " + (pr.heroMode == "cont" ? "range open" : "range " + RangeAnalysis.aggLabel(hch)), H), (vn + " – " + (pr.vilMode == "call" ? "range call" : "range tiếp tục"), V)], id: \.0) { item in
-                            let label = item.0, x = item.1
-                            Text(label).font(.subheadline.weight(.semibold))
-                            SegmentBar(parts: x.b.indices.map { (x.b[$0], Color(hexString: BoardRange.buckets[$0].hex), x.b[$0] > 0.07 ? VN.pct(x.b[$0], 0) : "") }, height: 24)
-                        }
-                        FlowLayout(spacing: 8) { ForEach(BoardRange.buckets.indices, id: \.self) { i in LegendDot(color: Color(hexString: BoardRange.buckets[i].hex), text: BoardRange.buckets[i].name) } }
-                        Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 6) {
-                            GridRow { Text("Nhóm hand").font(.caption.bold()); Text(hn).font(.caption.bold()).gridColumnAlignment(.trailing); Text(vn).font(.caption.bold()).gridColumnAlignment(.trailing) }
-                            ForEach(BoardRange.buckets.indices, id: \.self) { i in
-                                GridRow {
-                                    Text(BoardRange.buckets[i].name).font(.caption)
-                                    Text(VN.pct(H.b[i], 1)).font(.caption.monospacedDigit()).foregroundStyle(i < 4 && H.b[i] > V.b[i] + 0.03 ? Theme.good : Theme.ink)
-                                    Text(VN.pct(V.b[i], 1)).font(.caption.monospacedDigit()).foregroundStyle(i < 4 && V.b[i] > H.b[i] + 0.03 ? Theme.good : Theme.ink)
-                                }
-                            }
-                        }
-                    }
-                    Panel {
-                        Text("Lợi thế").font(.headline)
-                        KVRow(key: "Nut advantage (two pair+)", value: "\(hn) \(VN.pct(H.b[0], 1)) vs \(vn) \(VN.pct(V.b[0], 1))", color: H.b[0] > V.b[0] ? Theme.good : Theme.bad)
-                        KVRow(key: "Hand mạnh (top pair+)", value: "\(hn) \(VN.pct(H.b[0] + H.b[1], 1)) vs \(vn) \(VN.pct(V.b[0] + V.b[1], 1))")
-                        KVRow(key: "Air", value: "\(hn) \(VN.pct(H.b[5], 1)) vs \(vn) \(VN.pct(V.b[5], 1))")
-                        HStack {
-                            Text("Equity range vs range").font(.subheadline).foregroundStyle(Theme.mute)
-                            Spacer()
-                            if let eq { Text("\(hn) \(VN.pct(eq, 1))").font(.subheadline.bold()) }
-                            else { Button(computing ? "Đang tính…" : "Tính") { compute(hm, vm, board) }.disabled(computing).buttonStyle(.bordered) }
-                        }
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("Đọc kết quả:").font(.subheadline.bold())
-                            ForEach(BoardRange.reading(heroName: hn, vilName: vn, hero: H, vil: V, eq: eq), id: \.self) { Text($0).font(.subheadline) }
-                        }
-                        .padding(Space.m).frame(maxWidth: .infinity, alignment: .leading).background(Theme.goldBg, in: RoundedRectangle(cornerRadius: 10))
-                        Note(text: "Phân loại theo từng combo của range (có trọng số tần suất). Equity là Monte Carlo tới river. Range là dữ liệu minh họa (ChipEV), không phải solver.")
-                    }
+                    analysis(hch: hch, vch: vch, pr: pr, hm: hm, vm: vm, board: board)
                 } else {
                     Panel { Text("Chọn ít nhất 3 lá board.").foregroundStyle(Theme.mute) }
                 }
             }
             .padding()
+        }
+    }
+
+    @ViewBuilder func controls(board: [Card]) -> some View {
+        Panel {
+            LabeledPicker(title: "Cặp range", selection: $pairID, options: BoardRange.pairs.map { ($0.id, "\($0.label) (9-max, 40bb)") })
+            FlowLayout(spacing: 6) {
+                ForEach(BoardRange.presetBoards, id: \.self) { p in
+                    Button(Cards.prettyList(Cards.parse(p))) { cards["board"] = Cards.parse(p); eq = nil }
+                        .font(.caption.weight(.semibold)).padding(.horizontal, 10).padding(.vertical, 6).background(Theme.panel2, in: Capsule()).buttonStyle(.plain)
+                }
+            }
+            HStack {
+                CardRow(cards: board, size: .sm)
+                Spacer()
+                Button(showPicker ? "Ẩn bàn chọn" : "Chọn lá bài") { withAnimation { showPicker.toggle() } }.font(.subheadline)
+                Button("Xóa") { cards["board"] = []; eq = nil }.font(.subheadline).foregroundStyle(Theme.bad)
+            }
+            if showPicker { CardPicker(groups: [.init(id: "board", title: "Board (3–5 lá)", max: 5)], selection: $cards, active: $active) }
+        }
+        .onChange(of: cards) { _, _ in eq = nil }
+        .onChange(of: pairID) { _, _ in eq = nil }
+    }
+
+    @ViewBuilder func analysis(hch: Chart, vch: Chart, pr: BoardRange.Pair, hm: [String: Double], vm: [String: Double], board: [Card]) -> some View {
+        let H = BoardRange.onBoard(hm, board), V = BoardRange.onBoard(vm, board)
+        hitPanel(hch: hch, vch: vch, pr: pr, H: H, V: V, board: board)
+        edgePanel(hn: hch.hero, vn: vch.hero, H: H, V: V, hm: hm, vm: vm, board: board)
+    }
+
+    func hitPanel(hch: Chart, vch: Chart, pr: BoardRange.Pair, H: BoardRange.Split, V: BoardRange.Split, board: [Card]) -> some View {
+        let T = Board.texture(board), hn = hch.hero, vn = vch.hero
+        let heroLabel: String = hn + " – " + (pr.heroMode == "cont" ? "range open" : "range " + RangeAnalysis.aggLabel(hch))
+        let vilLabel: String = vn + " – " + (pr.vilMode == "call" ? "range call" : "range tiếp tục")
+        let rows: [(String, BoardRange.Split)] = [(heroLabel, H), (vilLabel, V)]
+        return Panel {
+            Text("Range trúng board thế nào").font(.headline)
+            Text("\(Cards.prettyList(board)) · \(T.level) · \(T.flushStatus)").font(.caption).foregroundStyle(Theme.mute)
+            ForEach(rows, id: \.0) { item in
+                let label = item.0, x = item.1
+                Text(label).font(.subheadline.weight(.semibold))
+                SegmentBar(parts: Self.segments(x), height: 24)
+            }
+            FlowLayout(spacing: 8) { ForEach(BoardRange.buckets.indices, id: \.self) { i in LegendDot(color: Color(hexString: BoardRange.buckets[i].hex), text: BoardRange.buckets[i].name) } }
+            Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 6) {
+                GridRow { Text("Nhóm hand").font(.caption.bold()); Text(hn).font(.caption.bold()).gridColumnAlignment(.trailing); Text(vn).font(.caption.bold()).gridColumnAlignment(.trailing) }
+                ForEach(BoardRange.buckets.indices, id: \.self) { i in
+                    GridRow {
+                        Text(BoardRange.buckets[i].name).font(.caption)
+                        Text(VN.pct(H.b[i], 1)).font(.caption.monospacedDigit()).foregroundStyle(i < 4 && H.b[i] > V.b[i] + 0.03 ? Theme.good : Theme.ink)
+                        Text(VN.pct(V.b[i], 1)).font(.caption.monospacedDigit()).foregroundStyle(i < 4 && V.b[i] > H.b[i] + 0.03 ? Theme.good : Theme.ink)
+                    }
+                }
+            }
+        }
+    }
+
+    static func segments(_ x: BoardRange.Split) -> [(Double, Color, String)] {
+        var out: [(Double, Color, String)] = []
+        for i in x.b.indices {
+            let v: Double = x.b[i]
+            out.append((v, Color(hexString: BoardRange.buckets[i].hex), v > 0.07 ? VN.pct(v, 0) : ""))
+        }
+        return out
+    }
+
+    func edgePanel(hn: String, vn: String, H: BoardRange.Split, V: BoardRange.Split, hm: [String: Double], vm: [String: Double], board: [Card]) -> some View {
+        Panel {
+            Text("Lợi thế").font(.headline)
+            KVRow(key: "Nut advantage (two pair+)", value: "\(hn) \(VN.pct(H.b[0], 1)) vs \(vn) \(VN.pct(V.b[0], 1))", color: H.b[0] > V.b[0] ? Theme.good : Theme.bad)
+            KVRow(key: "Hand mạnh (top pair+)", value: "\(hn) \(VN.pct(H.b[0] + H.b[1], 1)) vs \(vn) \(VN.pct(V.b[0] + V.b[1], 1))")
+            KVRow(key: "Air", value: "\(hn) \(VN.pct(H.b[5], 1)) vs \(vn) \(VN.pct(V.b[5], 1))")
+            HStack {
+                Text("Equity range vs range").font(.subheadline).foregroundStyle(Theme.mute)
+                Spacer()
+                if let eq { Text("\(hn) \(VN.pct(eq, 1))").font(.subheadline.bold()) }
+                else { Button(computing ? "Đang tính…" : "Tính") { compute(hm, vm, board) }.disabled(computing).buttonStyle(.bordered) }
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Đọc kết quả:").font(.subheadline.bold())
+                ForEach(BoardRange.reading(heroName: hn, vilName: vn, hero: H, vil: V, eq: eq), id: \.self) { Text($0).font(.subheadline) }
+            }
+            .padding(Space.m).frame(maxWidth: .infinity, alignment: .leading).background(Theme.goldBg, in: RoundedRectangle(cornerRadius: 10))
+            Note(text: "Phân loại theo từng combo của range (có trọng số tần suất). Equity là Monte Carlo tới river. Range là dữ liệu minh họa (ChipEV), không phải solver.")
         }
     }
 
