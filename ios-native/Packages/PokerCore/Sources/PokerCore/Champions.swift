@@ -46,9 +46,15 @@ public final class ChampionData {
             if !by[k]!.clubs.contains(r.c) { by[k]!.clubs.append(r.c) }
             if r.d > by[k]!.last { by[k]!.last = r.d }
         }
-        return order.enumerated().map { ($0.offset, by[$0.element]!) }.sorted { l, r in
-            l.1.titles != r.1.titles ? l.1.titles > r.1.titles : l.1.prize != r.1.prize ? l.1.prize > r.1.prize : l.0 < r.0
-        }.map(\.1)
+        let list: [PlayerStat] = order.map { by[$0]! }
+        let idx: [Int] = Array(list.indices)
+        let sorted: [Int] = idx.sorted { (l: Int, r: Int) -> Bool in
+            let a = list[l], b = list[r]
+            if a.titles != b.titles { return a.titles > b.titles }
+            if a.prize != b.prize { return a.prize > b.prize }
+            return l < r
+        }
+        return sorted.map { list[$0] }
     }
 
     /// nghìn ₫ → "2.9B", "49.5M", "854K" (`chMoney`)
