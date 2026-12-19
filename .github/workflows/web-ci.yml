@@ -1,0 +1,33 @@
+name: Web – build & kiểm tra
+
+on:
+  push:
+    paths: ['src/**', 'build.sh', '.github/workflows/web-ci.yml']
+  pull_request:
+    paths: ['src/**', 'build.sh']
+  workflow_dispatch:
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build bản web và bản iOS
+        run: |
+          ./build.sh web
+          ./build.sh ios
+      - name: Kiểm tra cú pháp JavaScript
+        run: |
+          for f in web/index.html www/index.html; do
+            python3 -c "import re,sys;s=open('$f').read();open('/tmp/all.js','w').write('\n'.join(re.findall(r'<script>(.*?)</script>',s,re.S)))"
+            node --check /tmp/all.js && echo "OK: $f"
+          done
+      - name: web/ và www/ đã khớp với src/ chưa
+        run: git diff --exit-code -- web/index.html www/index.html || (echo "::error::Hãy chạy ./build.sh web và ./build.sh ios rồi commit lại" && exit 1)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: poker-for-vietnamese-web
+          path: web/index.html
